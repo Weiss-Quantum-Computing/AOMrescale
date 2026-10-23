@@ -41,7 +41,7 @@ python AOMrescale.py
 |------|---------|
 | `AOMrescale.py` | The application. |
 | `aomlist.txt` | Channel definitions. Tab-separated: `Name <TAB> File <TAB> Min`. Loaded at startup (one GUI row per line) and rewritten by **Save filenames**. |
-| `aomlog.txt` | Append-only, tab-separated audit log of the max values written on each update, timestamped per run. |
+| `aomlog.txt` | Append-only, tab-separated audit log of the max values written on each update, timestamped per run. Older rows (up to July 2026) have timestamps like `2026-07-09 16:04:06.015000`, newer ones `20260709 16:04:06`. |
 | `*.bak` | Backups of calibration files, created automatically on update. Git-ignored. |
 
 ### `aomlist.txt` format

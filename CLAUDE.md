@@ -27,10 +27,22 @@ bearing and must be preserved:
   `writelog`).
 
 There is **no Python 2 available in the typical dev sandbox**, so you usually
-**cannot run this file**. Validate changes by parsing the grammar instead, e.g.
-`python3 -c "import ast; ast.parse(open('AOMrescale.py').read())"`, and reason
-carefully about runtime behavior. Do not "verify" by running under Python 3 and
-concluding it's broken — of course it is under Py3.
+**cannot run this file**. Validate changes by parsing the grammar with a real
+Python 2.7 grammar, and reason carefully about runtime behavior. Do not "verify"
+by running under Python 3 and concluding it's broken — of course it is under Py3.
+
+Do not use `ast.parse` under Python 3 for this: it parses the Py3 grammar, which
+rejects valid Py2 (e.g. `print x`, `except E, e:`, `0777`); it only happens to
+pass today because this file uses none of those. The reliable check is parso
+0.5.2 (newer parso dropped the 2.7 grammar; Python 3.13 has no `lib2to3`):
+
+```
+python3 -m pip install --target ./_p2 "parso==0.5.2"
+python3 -c "import sys; sys.path.insert(0, './_p2'); import parso; g = parso.load_grammar(version='2.7'); print(list(g.iter_errors(g.parse(open('AOMrescale.py').read()))))"
+```
+
+An empty list means the file is valid 2.7 syntax. Also keep the file ASCII with
+uniform `\r\n` line endings. A clean parse is syntax only, not a runtime test.
 
 ## Architecture (one class, `App`)
 
@@ -68,12 +80,24 @@ concluding it's broken — of course it is under Py3.
    file must not stop the rest from loading.
 6. `readlistfile()` **skips blank lines**; `pickfile()` does **not** overwrite the
    filename when the dialog is cancelled (guards against `os.path.normpath('') == '.'`).
+7. **Log only what was written.** `update()` collects the indices it actually
+   rewrote and `writelog(filename, rewritten)` fills only those columns; a
+   missing/unreadable file or a failed backup/write is skipped with an error box
+   and is not logged. No row is written when nothing was rewritten.
+8. **Rewrite via a temp file.** The rescaled curve goes to `<file>.tmp` and
+   `replacefile()` moves it over the original (MoveFileEx on Windows, because
+   Py2 `os.rename` cannot replace an existing file there). Do not go back to
+   opening the calibration file `'wb'` directly.
 
 ## Data files & formats
 
 - `aomlist.txt` — `Name <TAB> File <TAB> Min`, real tabs, exactly 3 fields/line,
   header + blank lines ignored. Paths are Windows paths on the control PC.
 - `aomlog.txt` — append-only tab-separated log; header row starts with `#Date`.
+  The Date column has two formats: rows written before commit b5e74be (every
+  row up to 2026-07-09) use `2026-07-09 16:04:06.015000` (`str(datetime)`), rows
+  written since use `20260709 16:04:06` (`%Y%m%d %H:%M:%S`). A parser of the
+  whole log has to accept both; the old rows are left as they were written.
 - Calibration files (referenced by `aomlist.txt`) — tab-separated `x <TAB> y`
   with `\r\n` line endings. The tool reads and rewrites them in this format.
 - `*.bak` — auto-created backups, git-ignored.

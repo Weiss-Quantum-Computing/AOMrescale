@@ -10,7 +10,7 @@
 
 import Tkinter as Tk
 import tkFileDialog, tkMessageBox, tkSimpleDialog
-import os,csv,shutil,datetime
+import os,sys,csv,shutil,datetime
 
 # Global variables
 
@@ -93,7 +93,10 @@ class App:
                 self.add_row(name, fname, minval)
         else:
             tkMessageBox.showerror("File error","Unable to locate list file:\n{0:s}".format(listfilename))
-            self.frame.quit()
+            # frame.quit() is a no-op before mainloop() runs, which left an
+            # empty window whose Save filenames wrote an empty list file.
+            self.master.destroy()
+            sys.exit(1)
 
         # Define buttons
         self.buttonframe = Tk.Frame(self.frame)

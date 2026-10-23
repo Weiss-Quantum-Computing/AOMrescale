@@ -26,11 +26,17 @@ def readfile(filename):
     file = open(filename,mode='rb')
     reader = csv.reader(file,delimiter='\t')
 
-    for i in reader:
-        data = i
-        x.append(float(data[0]))
-        y.append(float(data[1]))
-    file.close()
+    try:
+        for i in reader:
+            data = i
+            if not ''.join(data).strip():
+                continue # skip blank lines (e.g. a trailing empty line)
+            x.append(float(data[0]))
+            y.append(float(data[1]))
+    finally:
+        file.close()
+    if not y:
+        raise ValueError("no data in {0:s}".format(filename))
     return x, y
 
 def format_logvalue(value):
@@ -198,7 +204,7 @@ class App:
                 except IOError:
                     tkMessageBox.showerror("File error","Unable to open calibration file\n{0:s}".format(self.AOMfile[i].get()))
                     continue # skip this file, but keep loading the rest
-                except ValueError:
+                except (ValueError, IndexError):
                     tkMessageBox.showerror("File error","Unable to open calibration file\n{0:s}".format(self.AOMfile[i].get()))
                     continue # skip this file, but keep loading the rest
                 ymax = max(self.yvalues[i])
@@ -207,10 +213,25 @@ class App:
         return
 
     def update(self):
+        # Indices of the channels whose calibration file was actually
+        # rewritten; only these are logged.
+        rewritten = []
         for i in xrange(self.Number):
-            if (self.enableFileValue[i].get() and os.path.isfile(self.AOMfile[i].get())):
+            if self.enableFileValue[i].get():
                 file = self.AOMfile[i].get()
-                self.xvalues[i], self.yvalues[i] = readfile(file)
+                if not os.path.isfile(file):
+                    tkMessageBox.showerror("File error",
+                                           "Calibration file for {0:s} not found:\n{1:s}\nSkipping this line.".format(self.Names[i].get(),file))
+                    continue
+                # One unreadable file (header line, bad number, short row)
+                # must not abort the loop: earlier channels are already
+                # rewritten and still have to be logged.
+                try:
+                    self.xvalues[i], self.yvalues[i] = readfile(file)
+                except (IOError, ValueError, IndexError):
+                    tkMessageBox.showerror("File error",
+                                           "Unable to read calibration file for {0:s}:\n{1:s}\nSkipping this line.".format(self.Names[i].get(),file))
+                    continue
                 # Read the current maximum directly from the file so that
                 # repeated updates cannot compound the scaling (a re-run
                 # scales by new/current == 1.0 and is therefore a no-op).
@@ -249,10 +270,15 @@ class App:
                 # with the file that was just written.
                 self.oldvalues[i].set(self.newvalues[i].get())
                 self.oldLabelText[i].set("{0:.2f}".format(self.newvalues[i].get()))
-        self.writelog(logfile)
+                rewritten.append(i)
+        if rewritten:
+            self.writelog(logfile, rewritten)
         return
 
-    def writelog(self, filename):
+    def writelog(self, filename, rewritten):
+        # rewritten: indices of the channels whose file was rewritten; every
+        # other column is left empty, so the log never shows a rescale that
+        # did not happen.
         # Build the header for the current channel set.  It is written both
         # when the log is first created and whenever the channel set changes,
         # so the columns never silently drift out of sync with the header.
@@ -283,15 +309,10 @@ class App:
                 w.writerow(header)
             row = [datetime.datetime.now().strftime("%Y%m%d %H:%M:%S")]
             for i in xrange(self.Number):
-                try:
-                    value = float(self.newvaluetext[i].get())
-                except Exception:
-                    row.append('')
+                if i in rewritten:
+                    row.append(format_logvalue(self.newvalues[i].get()))
                 else:
-                    if self.enableFileValue[i].get():
-                        row.append(format_logvalue(value))
-                    else: # shouldn't happen, but just in case
-                        row.append('')
+                    row.append('')
             w.writerow(row)
         finally:
             fh.close()

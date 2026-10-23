@@ -81,14 +81,18 @@ Buttons along the bottom:
 
 ### What "Update calibration" does
 
-For each enabled channel whose file exists:
+For each enabled channel (a missing or unreadable calibration file, e.g. one
+with a header line, gets an error box and is skipped; the other channels still
+run):
 
 1. Reads the calibration file and takes its current maximum `y`.
 2. Validates that both the current max and your entered new value are positive.
 3. Computes `scale = new_max / current_max` and multiplies every `y` by it.
 4. Backs the file up to `<file>.bak` — **an existing `.bak` is never overwritten**, so the pristine original is preserved across re-runs.
 5. Overwrites the calibration file with the rescaled curve.
-6. Appends a timestamped row to `aomlog.txt`.
+6. After all channels, appends one timestamped row to `aomlog.txt` with the new
+   max of each channel whose file was actually rewritten (other columns empty;
+   no row at all if nothing was rewritten).
 
 **Re-running Update is safe.** The scale factor is computed against the file's
 *current* maximum, so a second run scales by `new/new = 1.0` (a no-op) rather

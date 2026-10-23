@@ -39,6 +39,24 @@ def readfile(filename):
         raise ValueError("no data in {0:s}".format(filename))
     return x, y
 
+def replacefile(src, dst):
+    # Move src over dst in one step, so a reader (Supertime) never sees a
+    # half-written dst.  Python 2's os.rename cannot replace an existing file
+    # on Windows, so use MoveFileEx there (available on XP).
+    if os.name == 'nt':
+        import ctypes
+        MOVEFILE_REPLACE_EXISTING = 0x1
+        MOVEFILE_WRITE_THROUGH = 0x8
+        if isinstance(src, unicode) or isinstance(dst, unicode):
+            move = ctypes.windll.kernel32.MoveFileExW
+            src, dst = unicode(src), unicode(dst)
+        else:
+            move = ctypes.windll.kernel32.MoveFileExA
+        if not move(src, dst, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH):
+            raise ctypes.WinError()
+    else:
+        os.rename(src, dst)
+
 def format_logvalue(value):
     # Format a value for the log with one decimal place, adding more places
     # only if they are needed to represent the value exactly (capped at 6).
@@ -264,11 +282,27 @@ class App:
                     except:
                         tkMessageBox.showerror("File error","Unable to create backup for\n{0:s}\nProceeding to next file.".format(file))
                         continue # skip this file if unable to create backup
-                fh = open(file,'wb')
-                w = csv.writer(fh,delimiter='\t',lineterminator='\r\n')
-                for j in xrange(len(newy)):
-                    w.writerow([newx[j],newy[j]])
-                fh.close()
+                # Write the rescaled curve to a temporary file and move it over
+                # the original only when it is complete: an error mid-write
+                # must not leave a truncated calibration file.
+                tmpfile = file+'.tmp'
+                try:
+                    fh = open(tmpfile,'wb')
+                    try:
+                        w = csv.writer(fh,delimiter='\t',lineterminator='\r\n')
+                        for j in xrange(len(newy)):
+                            w.writerow([newx[j],newy[j]])
+                    finally:
+                        fh.close()
+                    replacefile(tmpfile,file)
+                except Exception:
+                    if os.path.isfile(tmpfile):
+                        try:
+                            os.remove(tmpfile)
+                        except OSError:
+                            pass
+                    tkMessageBox.showerror("File error","Unable to write\n{0:s}\nThe file is unchanged. Proceeding to next file.".format(file))
+                    continue
                 # Reflect the new maximum in the display so it stays in sync
                 # with the file that was just written.
                 self.oldvalues[i].set(self.newvalues[i].get())

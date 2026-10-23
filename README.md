@@ -89,7 +89,8 @@ run):
 2. Validates that both the current max and your entered new value are positive.
 3. Computes `scale = new_max / current_max` and multiplies every `y` by it.
 4. Backs the file up to `<file>.bak` — **an existing `.bak` is never overwritten**, so the pristine original is preserved across re-runs.
-5. Overwrites the calibration file with the rescaled curve.
+5. Writes the rescaled curve to `<file>.tmp` and then moves it over the calibration
+   file in one step; if the write fails, the calibration file is left unchanged.
 6. After all channels, appends one timestamped row to `aomlog.txt` with the new
    max of each channel whose file was actually rewritten (other columns empty;
    no row at all if nothing was rewritten).

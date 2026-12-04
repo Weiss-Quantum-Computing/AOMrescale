@@ -26,9 +26,12 @@ bearing and must be preserved:
 - `str`/`unicode` comparison assumptions (e.g. the log-header check in
   `writelog`).
 
-There is **no Python 2 available in the typical dev sandbox**, so you usually
-**cannot run this file**. Validate changes by parsing the grammar with a real
-Python 2.7 grammar, and reason carefully about runtime behavior. Do not "verify"
+Python 2.7 interpreters exist on two of the lab's dev machines (2026-12-04): the Mac's conda env
+`py27lab` and, on E1-053327, `%USERPROFILE%\py27-test\python273-lab\python.exe` (2.7.3 like the
+control PC). Run the program only on a scratch copy of `aomlist.txt` and its calibration files, never
+on the live ones, since it rewrites them; on E1-053327 start Tk windows through
+`%LOCALAPPDATA%\claude-tools\run_hidden.py` (Maarten works at that screen). Elsewhere, validate
+changes by parsing with a real Python 2.7 grammar, and reason carefully about runtime behavior. Do not "verify"
 by running under Python 3 and concluding it's broken — of course it is under Py3.
 
 Do not use `ast.parse` under Python 3 for this: it parses the Py3 grammar, which
@@ -92,7 +95,8 @@ uniform `\r\n` line endings. A clean parse is syntax only, not a runtime test.
 ## Data files & formats
 
 - `aomlist.txt` — `Name <TAB> File <TAB> Min`, real tabs, exactly 3 fields/line,
-  header + blank lines ignored. Paths are Windows paths on the control PC.
+  blank lines ignored. The first row (`#Name<TAB>File<TAB>Min`) is skipped unread by
+  `r.next()` in `readlistfile`, so it must stay: a file without it loses its first AOM. Paths are Windows paths on the control PC.
 - `aomlog.txt` — append-only tab-separated log; header row starts with `#Date`.
   The Date column has two formats: rows written before commit b5e74be (every
   row up to 2026-07-09) use `2026-07-09 16:04:06.015000` (`str(datetime)`), rows
